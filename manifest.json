@@ -1,0 +1,10 @@
+{
+  "name": "Chimp Memory Game",
+  "short_name": "ChimpMemory",
+  "start_url": "index.html",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#333333",
+  "icons": []
+}
+

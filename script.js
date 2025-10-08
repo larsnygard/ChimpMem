@@ -178,6 +178,18 @@ function initNumberPicker() {
     };
     numberPicker.appendChild(btn);
   }
+  // Add placeholders to fill 4x2 (8 slots) if fewer than 8 buttons
+  const GRID_CAPACITY = 8;
+  const needed = GRID_CAPACITY - numberPicker.querySelectorAll('button').length;
+  for (let i = 0; i < needed; i++) {
+    const ph = document.createElement('button');
+    ph.type = 'button';
+    ph.className = 'placeholder';
+    ph.tabIndex = -1;
+    ph.disabled = true;
+    ph.textContent = '';
+    numberPicker.appendChild(ph);
+  }
 }
 
 function updateNumberPickerPressed() {

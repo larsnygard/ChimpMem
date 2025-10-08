@@ -1,0 +1,53 @@
+# rsync exclude patterns for deploying ChimpMem to a web server
+# Usage example:
+#   rsync -avz --delete --exclude-from=rsync-exclude.txt ./ user@server:/var/www/chimpmem
+# Patterns are evaluated relative to the rsync source path.
+
+# VCS
+.git/
+.gitignore
+
+# Node / dependencies (if added later)
+node_modules/
+
+# Build artifacts & caches
+.cache/
+.parcel-cache/
+.tmp/
+coverage/
+dist/
+build/
+
+# Local config / environment
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+logs/
+
+# OS / editor clutter
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.tmp
+.idea/
+.vscode/
+
+# Archives & backups
+*.tar
+*.tar.gz
+*.zip
+*.tgz
+backup/
+
+# Source maps (optional to deploy)
+*.map
+
+# Potential private scripts
+scripts/
+
+# Exclude rsync meta file itself
+rsync-exclude.txt

@@ -3,24 +3,77 @@ const startRing = document.getElementById("start-ring");
 const scorebar = document.getElementById("scorebar");
 const winScreen = document.getElementById("win-screen");
 const countSelect = document.getElementById("count");
+const fullscreenBtn = document.getElementById("fullscreen-btn");
 
 let sequence = [];
 let next = 1;
 let currentScore = 0;
 let lastScore = 0;
 let highScore = 0;
-let blankingTime = 2000;
+const START_BLANKING_TIME = 2000; // Fixed starting blanking time
+let blankingTime = START_BLANKING_TIME; // current mutable blanking time
+const MIN_BLANKING_TIME = 20; // Minimum blanking time safeguard
+
+function getBlankingTimeReduction() {
+  // Smaller numbers = bigger reduction (faster progression, easier boards)
+  // Larger numbers = smaller reduction (slower progression, harder boards)
+  const numberCount = parseInt(countSelect.value);
+  
+  // Reduction amounts based on number count
+  const reductions = {
+    3: 200,  // Biggest reduction - fast progression
+    4: 170,
+    5: 140,
+    6: 110,
+    7: 80,
+    8: 60,
+    9: 40    // Smallest reduction - slow progression
+  };
+  
+  return reductions[numberCount] || 100; // Default fallback
+}
+
+function checkWinCondition() {
+  const numberCount = parseInt(countSelect.value);
+  const timePerNumber = blankingTime / numberCount;
+  
+  // Win when time per number drops below 10ms
+  // This scales difficulty appropriately:
+  // 3 numbers: win at 30ms total
+  // 6 numbers: win at 60ms total  
+  // 9 numbers: win at 90ms total
+  return timePerNumber < 10;
+}
+
+// Shared audio context for all sounds
+let audioContext = null;
+
+function getAudioContext() {
+  if (!audioContext) {
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  
+  // Resume context if it's suspended (required by some browsers)
+  if (audioContext.state === 'suspended') {
+    audioContext.resume();
+  }
+  
+  return audioContext;
+}
 
 function updateScorebar() {
+  const numCount = parseInt(countSelect.value) || 1;
+  const timePerNumber = Math.round((blankingTime / numCount) * 10) / 10; // 1 decimal
   scorebar.innerHTML = `
-    <div>Last Score: ${lastScore}</div>
-    <div>Current Score: ${currentScore}</div>
-    <div>High Score: ${highScore}</div>
+    <div>Last: ${lastScore}</div>
+    <div>Score: ${currentScore}</div>
+    <div>Blanking: ${blankingTime}ms (${timePerNumber}ms/num)</div>
+    <div>High: ${highScore}</div>
   `;
 }
 
 function playClick() {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const ctx = getAudioContext();
   const bufferSize = ctx.sampleRate * 0.05;
   const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const data = buffer.getChannelData(0);
@@ -38,7 +91,7 @@ function playClick() {
 }
 
 function playBuzzer() {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+  const ctx = getAudioContext();
   const osc = ctx.createOscillator();
   osc.type = "sawtooth";
   osc.frequency.value = 120;
@@ -47,18 +100,25 @@ function playBuzzer() {
   osc.stop(ctx.currentTime + 0.4);
 }
 
-function playWhistle() {
-  const ctx = new (window.AudioContext || window.webkitAudioContext)();
+function playWhistle(startFreq, endFreq, timeMs) {
+  const ctx = getAudioContext();
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
+  
+  // Convert milliseconds to seconds
+  const duration = timeMs / 1000;
+  
   osc.type = "sine";
-  osc.frequency.setValueAtTime(1000, ctx.currentTime);
-  osc.frequency.exponentialRampToValueAtTime(3000, ctx.currentTime + 0.5);
+  osc.frequency.setValueAtTime(startFreq, ctx.currentTime);
+  osc.frequency.exponentialRampToValueAtTime(endFreq, ctx.currentTime + duration);
+  
   gain.gain.setValueAtTime(0.3, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + duration);
+  
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start();
-  osc.stop(ctx.currentTime + 0.6);
+  osc.stop(ctx.currentTime + duration);
 }
 
 function showWinScreen() {
@@ -75,6 +135,28 @@ function showStartRing() {
 
 function hideStartRing() {
   startRing.style.display = "none";
+}
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(err => {
+      console.log('Error attempting to enable fullscreen:', err.message);
+    });
+    fullscreenBtn.textContent = "⛶ Exit Fullscreen";
+  } else {
+    document.exitFullscreen().catch(err => {
+      console.log('Error attempting to exit fullscreen:', err.message);
+    });
+    fullscreenBtn.textContent = "⛶ Fullscreen";
+  }
+}
+
+function updateFullscreenButton() {
+  if (document.fullscreenElement) {
+    fullscreenBtn.textContent = "⛶ Exit Fullscreen";
+  } else {
+    fullscreenBtn.textContent = "⛶ Fullscreen";
+  }
 }
 
 function generateBoard() {
@@ -113,24 +195,23 @@ function generateBoard() {
         el.classList.remove("hidden");
         el.textContent = "";
         playClick();
-        currentScore++;
+        currentScore += num;
         next++;
         updateScorebar();
         if (next > numCount) {
           lastScore = currentScore;
           if (currentScore > highScore) highScore = currentScore;
           updateScorebar();
-          playWhistle();
+          playWhistle(1000, 3000, 200);
           showStartRing();
 
-          if (blankingTime > 100) {
-		  blankingTime = Math.round(blankingTime * 0.9 / 100) * 100;
-		            } else if (blankingTime > 0) {
-            blankingTime = Math.max(0, blankingTime - 10);
-          }
+          // Reduce blanking time based on current number selection
+          const reduction = getBlankingTimeReduction();
+          blankingTime = Math.max(MIN_BLANKING_TIME, blankingTime - reduction);
 
-          if (blankingTime === 0) {
+          if (checkWinCondition()) {
             showWinScreen();
+            blankingTime = START_BLANKING_TIME;
           }
         }
       } else {
@@ -139,7 +220,7 @@ function generateBoard() {
         if (currentScore > highScore) highScore = currentScore;
         currentScore = 0;
         next = 1;
-	blankingTime = 2000;
+  blankingTime = START_BLANKING_TIME;
         updateScorebar();
         showStartRing();
         generateBoard();
@@ -153,6 +234,13 @@ startRing.onclick = () => {
   hideStartRing();
   generateBoard();
 };
+
+// Fullscreen event listeners
+fullscreenBtn.onclick = toggleFullscreen;
+
+document.addEventListener('fullscreenchange', updateFullscreenButton);
+
+// Initialize scorebar with starting values
 
 updateScorebar();
 

@@ -4,6 +4,11 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <link rel="stylesheet" href="style.css" />
+  <link rel="manifest" href="manifest.json" />
+  <meta name="theme-color" content="#000000" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Chimp Memory Game</title>
 </head>
 <body>
@@ -21,12 +26,20 @@
       <option value="8">8</option>
       <option value="9" selected>9</option>
     </select>
+    <button id="fullscreen-btn">⛶ Fullscreen</button>
   </div>
   <div id="how-to-play">
     <a href="https://youtu.be/PNrWUS13th8?si=3p_wLNzmAQS4CSeq" target="_blank">How to play</a>
   </div>
   <div id="win-screen">You are a chimp!!!</div>
   <script src="script.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration failed', err));
+      });
+    }
+  </script>
 </body>
 </html>
 

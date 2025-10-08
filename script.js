@@ -237,7 +237,7 @@ function playWhistle(startFreq, endFreq, timeMs) {
 }
 
 function showWinScreen(finalScore) {
-  winScreen.textContent = `You are a chimp!!! \n Total score ${finalScore}`;
+  winScreen.textContent = `You are a chimp!!!\nTotal score ${finalScore}`;
   winScreen.style.display = "block";
 }
 
@@ -246,7 +246,7 @@ function hideWinScreen() {
 }
 
 function showGameOverScreen(finalScore) {
-  gameOverScreen.textContent = `You are just a human! \n Total score ${finalScore}`;
+  gameOverScreen.textContent = `You are just human!\nTotal score ${finalScore}`;
   gameOverScreen.style.display = "block";
 }
 

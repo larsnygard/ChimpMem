@@ -220,6 +220,7 @@ body {
   display: none;
   animation: blink 1s infinite;
   z-index: 20;
+  white-space: pre-line;
 }
 
 #game-over-screen {
@@ -232,6 +233,7 @@ body {
   color: #ff5555;
   display: none;
   z-index: 20;
+  white-space: pre-line;
 }
 
 @keyframes blink {

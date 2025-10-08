@@ -12,12 +12,36 @@
   <title>Chimp Memory Game</title>
 </head>
 <body>
+  <div id="top-actions" class="top-actions">
+    <a class="action-btn" id="how-to-link" href="https://youtu.be/PNrWUS13th8?si=3p_wLNzmAQS4CSeq" target="_blank" rel="noopener noreferrer" title="How to play">How to play</a>
+    <button id="fullscreen-btn" class="action-btn" title="Toggle fullscreen">⛶ Fullscreen</button>
+    <button id="settings-toggle" aria-expanded="false" aria-controls="settings" class="action-btn settings-gear" title="Settings">⚙</button>
+  </div>
   <div id="grid"></div>
   <div id="start-ring"></div>
-  <div id="scorebar"></div>
+  <div id="scorebar" class="scorebar">
+    <div class="score-left">
+      <div class="metric"><span class="label">Score</span> <span id="sb-score">0</span></div>
+      <div class="metric"><span class="label">Last</span> <span id="sb-last">0</span></div>
+      <div class="metric"><span class="label">High</span> <span id="sb-high">0</span></div>
+    </div>
+    <div class="score-center">
+      <div class="metric"><span class="label">Blanking</span> <span id="sb-blanking">2000</span>ms</div>
+      <div class="progress-wrapper" aria-label="Progress toward win" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div class="progress-bar" id="sb-progress"></div>
+      </div>
+      <div class="metric small" id="sb-target-note">Win @ <span id="sb-target">135</span>ms</div>
+    </div>
+    <div class="score-right">
+      <div class="metric"><span class="label">Per</span> <span id="sb-per">0</span>ms</div>
+    </div>
+  </div>
   <div id="settings">
-    <label for="count">Numbers: </label>
-    <select id="count">
+    <div class="settings-title">Digits</div>
+    <div id="number-picker" role="group" aria-label="Number of digits">
+      <!-- Buttons injected by script if not present -->
+    </div>
+  <select id="count" aria-hidden="true" tabindex="-1">
       <option value="3">3</option>
       <option value="4">4</option>
       <option value="5">5</option>
@@ -26,12 +50,9 @@
       <option value="8">8</option>
       <option value="9" selected>9</option>
     </select>
-    <button id="fullscreen-btn">⛶ Fullscreen</button>
-  </div>
-  <div id="how-to-play">
-    <a href="https://youtu.be/PNrWUS13th8?si=3p_wLNzmAQS4CSeq" target="_blank">How to play</a>
   </div>
   <div id="win-screen">You are a chimp!!!</div>
+  <div id="game-over-screen">You are just a human!</div>
   <script src="script.js"></script>
   <script>
     if ('serviceWorker' in navigator) {

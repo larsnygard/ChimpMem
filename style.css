@@ -4,47 +4,111 @@ body {
   color: white;
   font-family: sans-serif;
   overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  height: 100vh;
 }
 
 :root {
   --grid-size: 80vmin; /* fallback */
   --cell-font: 4vmin;  /* fallback */
+  --header-height: 64px;
+}
+
+.app {
+  display: grid;
+  grid-template-rows: 15% 70% 15%;
+  grid-template-columns: 100%;
+  grid-template-areas:
+    "header"
+    "main"
+    "footer";
+  height: 100vh;
+  width: 100vw;
+}
+@media (orientation: landscape) {
+  .app {
+    grid-template-rows: 100%;
+    grid-template-columns: 15% 70% 15%;
+    grid-template-areas: "header main footer";
+  }
+}
+
+/* Rotation container to fake static layout on device rotation */
+#app-rot { position: static; }
+
+.headerbar {
+  grid-area: header;
+  align-self: stretch;
+  justify-self: stretch;
+  max-width: none;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 10px;
+  align-items: center;
+  background: rgba(20,20,20,0.7);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  border:1px solid #333;
+  border-radius: 12px;
+  padding: 6px 10px;
+  margin: 8px;
+  box-shadow: 0 4px 12px -2px #000 inset, 0 0 0 1px #222;
+}
+.main {
+  grid-area: main;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height: 0; /* allow child to size in flex */
+  min-width: 0;  /* allow child to size in flex */
+  position: relative; /* stacking context for #start-ring z-index */
 }
 
 #grid {
   display: grid;
   gap: 0.8vmin;
-  width: var(--grid-size);
-  height: var(--grid-size);
+  width: min(100%, var(--grid-size));
+  height: min(100%, var(--grid-size));
   max-width: 100%;
-  max-height: calc(100vh - 180px); /* leave space for UI */
-  margin-top: 90px; /* space for header controls */
+  max-height: 100%;
   background: black;
   padding: 0.8vmin;
   box-sizing: border-box;
-  aspect-ratio: 8 / 5; /* default landscape */
+  aspect-ratio: 8 / 5; /* default; overridden by media queries */
+  /* allow clicks to pass to start ring if overlapped */
+  pointer-events: auto;
+}
+/* Remove old fixed positioning; headerbar already styled above */
+.header-left { display:flex; align-items:center; gap:10px; }
+.header-right { display:flex; align-items:center; gap:8px; justify-content:flex-end; }
+
+/* Fit number picker into header */
+.headerbar #settings { position: static; background:transparent; border:none; padding:0; }
+.headerbar #number-picker { background:rgba(0,0,0,0.35); }
+.headerbar #number-picker-label { margin-left:4px; }
+
+/* Responsive adjustments */
+@media (max-width: 900px) {
+  .headerbar { width: min(1100px, 96vw); padding: 6px 8px; }
+  @media (orientation: portrait) { #number-picker { grid-auto-columns: 32px; grid-template-rows: 32px; } }
+  @media (orientation: landscape) { #number-picker { grid-auto-rows: 32px; grid-template-columns: 32px; } }
+  #number-picker button { width:32px; height:32px; font-size:13px; }
+  .action-btn { padding: 5px 10px; font-size: 0.8rem; }
+}
+@media (max-width: 600px) {
+  .headerbar { grid-template-columns: 1fr; row-gap: 6px; }
+  .header-right { justify-content: flex-start; }
+  @media (orientation: portrait) { #number-picker { grid-auto-columns: 28px; grid-template-rows: 28px; } }
+  @media (orientation: landscape) { #number-picker { grid-auto-rows: 28px; grid-template-columns: 28px; } }
+  #number-picker button { width:28px; height:28px; font-size:12px; }
+  .action-btn { padding: 4px 8px; font-size: 0.75rem; }
 }
 
-/* Landscape: 8x5 */
-@media (orientation: landscape) {
-  #grid {
-    grid-template-columns: repeat(8, 1fr);
-    grid-template-rows: repeat(5, 1fr);
-    aspect-ratio: 8 / 5;
-  }
-}
-
-/* Portrait: 5x8 */
+/* Orientation-specific grid to maximize board area shape */
+/* Orientation-specific board layout */
 @media (orientation: portrait) {
-  #grid {
-    grid-template-columns: repeat(5, 1fr);
-    grid-template-rows: repeat(8, 1fr);
-    aspect-ratio: 5 / 8;
-  }
+  #grid { grid-template-columns: repeat(5, 1fr); grid-template-rows: repeat(8, 1fr); aspect-ratio: 5 / 8; }
+}
+@media (orientation: landscape) {
+  #grid { grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(5, 1fr); aspect-ratio: 8 / 5; }
 }
 
 
@@ -67,27 +131,32 @@ body {
   color: transparent;
 }
 
+/* Ensure digit content stays upright */
+.cell .digit { display:inline-block; transform: none; }
+
 #start-ring {
-  position: fixed;
-  bottom: 100px;
-  left: 20px;
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
   width: 60px;
   height: 60px;
   border: 4px solid white;
   border-radius: 50%;
   cursor: pointer;
-  z-index: 10;
+  z-index: 1000; /* ensure above sidebars and grid */
+  pointer-events: auto;
 }
+.main { position: relative; }
+/* No rotation hacks needed with grid-based layout */
 
 #scorebar {
-  position: fixed;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  width: min(1000px, 92vw);
+  grid-area: footer;
+  align-self: stretch;
+  justify-self: stretch;
+  width: auto;
   display: grid;
-  grid-template-columns: 1fr 1.2fr 0.6fr;
-  gap: 12px;
+  grid-template-rows: auto 1fr;
+  gap: 10px;
   align-items: center;
   font-size: 0.95em;
   background: rgba(20,20,20,0.7);
@@ -97,7 +166,11 @@ body {
   border-radius: 14px;
   padding: 10px 14px;
   box-shadow: 0 4px 12px -2px #000 inset, 0 0 0 1px #222;
+  margin: 8px;
 }
+.score-top-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; align-items: center; }
+.square-fill { display:flex; align-items:center; justify-content:center; }
+.score-progress-row { display:flex; align-items:center; }
 
 .scorebar .metric { line-height: 1.1; }
 .scorebar .metric .label { opacity: 0.7; font-size: 0.75em; text-transform: uppercase; letter-spacing: 0.05em; margin-right: 4px; }
@@ -105,8 +178,22 @@ body {
 .score-center { align-items: flex-start; }
 .score-right { align-items: flex-end; }
 .scorebar .small { font-size: 0.7em; opacity: 0.65; }
-.progress-wrapper { position: relative; width: 100%; height: 10px; background:#222; border-radius:6px; overflow:hidden; border:1px solid #333; }
-.progress-bar { position:absolute; left:0; top:0; bottom:0; width:0%; background: linear-gradient(90deg,#ffcc00,#ff8800); box-shadow:0 0 6px 2px #ffcc0044; transition: width .25s ease; }
+.progress-wrapper { position: relative; width: 100%; height: 10px; background:#222; border-radius:6px; overflow:hidden; border:1px solid #333; align-self: stretch; }
+.progress-bar { position:absolute; left:0; top:0; bottom:0; width:0%; background: linear-gradient(90deg,#33dd55,#22aa44); box-shadow:0 0 6px 2px #33dd5544; transition: width .25s ease, height .25s ease, background .25s ease, box-shadow .25s ease; }
+
+/* Color states for progress bar */
+.progress-bar.bar-green { background: linear-gradient(90deg,#33dd55,#22aa44); box-shadow:0 0 6px 2px #33dd5544; }
+.progress-bar.bar-yellow { background: linear-gradient(90deg,#ffd400,#ffae00); box-shadow:0 0 6px 2px #ffd40044; }
+.progress-bar.bar-red { background: linear-gradient(90deg,#ff5a4f,#ff2a20); box-shadow:0 0 6px 2px #ff2a2044; }
+
+/* Landscape: vertical scorebar layout and vertical progress */
+@media (orientation: landscape) {
+  #scorebar { grid-template-columns: auto 1fr; grid-template-rows: 100%; grid-auto-flow: column; align-items: stretch; }
+  .score-top-row { grid-column: 1; grid-row: 1; display: grid; grid-template-rows: repeat(5, 1fr); grid-template-columns: none; gap: 8px; }
+  .score-progress-row { grid-column: 2; grid-row: 1; display:flex; align-items:stretch; justify-content:center; }
+  .progress-wrapper { width: 14px; height: 100%; margin: 0 6px; }
+  .progress-bar { width: 100%; height: 0%; top: auto; bottom: 0; }
+}
 
 /* Settings gear inside top-actions now */
 .settings-gear { padding:6px 10px; font-size:0.9rem; }
@@ -133,17 +220,20 @@ body {
 }
 
 #number-picker-wrapper { display:flex; flex-direction:column; gap:6px; }
-#number-picker-label { font-size:0.65em; letter-spacing:.08em; opacity:.65; text-transform:uppercase; }
 #number-picker {
   display: grid;
-  grid-template-columns: repeat(4, 36px);
-  grid-template-rows: repeat(2, 36px);
   gap: 4px;
   width: max-content;
   padding:4px;
   background:rgba(0,0,0,0.35);
   border:1px solid #333;
   border-radius:8px;
+}
+@media (orientation: portrait) {
+  #number-picker { grid-auto-flow: column; grid-auto-columns: 36px; grid-template-rows: 36px; }
+}
+@media (orientation: landscape) {
+  #number-picker { grid-auto-flow: row; grid-auto-rows: 36px; grid-template-columns: 36px; }
 }
 
 #number-picker button {
@@ -191,17 +281,6 @@ body {
   background: #555;
 }
 
-/* Top-right actions container stacked */
-.top-actions {
-  position: fixed;
-  top: 14px;
-  right: 14px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-  z-index: 20;
-}
 .action-btn {
   background: rgba(20,20,20,0.65);
   color: #eee;
@@ -220,6 +299,24 @@ body {
 }
 .action-btn:hover { background:#333; }
 .action-btn:active { transform: translateY(1px); }
+
+/* Square icon button variant */
+.action-btn.square {
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 8px;
+  justify-content: center;
+  font-size: 16px;
+}
+
+/* Visual state for toggles */
+.action-btn.square.is-on { background:#ffd400; color:#000; border-color:#ffea80; box-shadow:0 0 0 2px #000, 0 0 6px 2px #ffd40088; }
+.action-btn.square.is-off { background:#333; color:#eee; border-color:#666; }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .action-btn.square { width: 32px; height: 32px; font-size: 14px; }
+}
 
 
 #win-screen {
@@ -249,6 +346,10 @@ body {
   white-space: pre-line;
 }
 
+.go-title { font-size: 1em; margin-bottom: 10px; }
+.go-score { font-size: 0.6em; color:#fff; margin-bottom: 10px; }
+.go-howto { display:inline-block; margin-top: 6px; font-size: 0.5em; color:#ffd400; text-decoration: underline; }
+
 @keyframes blink {
   0% { opacity: 1; }
   50% { opacity: 0; }
@@ -267,10 +368,37 @@ body {
   #win-screen, #game-over-screen {
     font-size: 2em;
   }
-  /* On very small screens, stack how-to-play lower to avoid overlap with settings/fullscreen area */
-  .top-actions { top: 10px; right: 10px; }
-  .memorize-wrapper { top: 48px; right: 10px; width: 140px; }
 }
+
+/* Keep header/footer in place; rotate only inner elements (buttons/squares) */
+/* Ensure both dimensions can animate depending on orientation */
+.progress-bar { transition: width .25s ease, height .25s ease; }
+
+/* Scorebar metric squares that rotate in place */
+.metric-box {
+  width: 40px;
+  height: 40px;
+  border: 1px solid #333;
+  border-radius: 8px;
+  background: rgba(0,0,0,0.35);
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  text-align: center;
+  padding: 4px;
+}
+.metric-box .label { font-size: 0.6em; opacity: 0.7; margin: 0; }
+.metric-box .value { font-weight: 700; font-size: 0.9em; }
+@media (max-width: 600px) { .metric-box { width: 32px; height: 32px; } }
+
+/* Blanking text can flow vertically in landscape */
+.metric-blanking { white-space: nowrap; }
+@media (orientation: landscape) { .metric-blanking { writing-mode: vertical-rl; text-orientation: mixed; } }
+
+/* Rotate number-picker buttons (not the container) in landscape */
+@media (orientation: landscape) { #number-picker button { transform: rotate(90deg); transition: transform .25s ease; } }
 
 /* Additional safeguard for medium widths where overlap might occur */
 /* medium adjustments not needed with new layout */

@@ -5,6 +5,7 @@ const winScreen = document.getElementById("win-screen");
 const gameOverScreen = document.getElementById("game-over-screen");
 const countSelect = document.getElementById("count");
 const fullscreenBtn = document.getElementById("fullscreen-btn");
+const muteBtn = document.getElementById("mute-btn");
 const numberPicker = document.getElementById("number-picker");
 const settingsPanel = document.getElementById("settings");
 const settingsToggle = document.getElementById("settings-toggle");
@@ -18,31 +19,62 @@ function updateSettingsGearVisibility() {
 }
 // Countdown animation state using existing sb-progress bar
 let restoreWinProgressTimeout = null;
+let countdownColorTimeouts = [];
+let memorizeActive = false;
 function startMemorizeCountdown(durationMs) {
   const progEl = document.getElementById('sb-progress');
-  const targetTotal = getWinTargetTotal();
   if (!progEl || durationMs <= 0) return;
   // Cancel any pending restore
   if (restoreWinProgressTimeout) {
     clearTimeout(restoreWinProgressTimeout);
     restoreWinProgressTimeout = null;
   }
-  // Capture current win-progress percentage (based on blankingTime vs target)
-  const currentWinPct = Math.min(100, Math.max(0, Math.round(((targetTotal - blankingTime) / targetTotal) * 100)));
-  // We'll restore this after countdown finishes.
-  progEl.dataset.winPct = currentWinPct;
-  // Immediately set bar full then animate to 0 over duration
+  // Clear any pending color timeouts
+  if (countdownColorTimeouts.length) {
+    countdownColorTimeouts.forEach(t => clearTimeout(t));
+    countdownColorTimeouts = [];
+  }
+  memorizeActive = true;
+  // Compute capacity% so short blankingTime starts partially filled
+  const capacityPct = Math.min(100, Math.max(0, Math.round((blankingTime / START_BLANKING_TIME) * 100)));
+  // Phase A: show capacity and animate to 0 over the actual blankingTime
+  const landscape = window.innerWidth >= window.innerHeight;
   progEl.style.transition = 'none';
-  progEl.style.width = '100%';
+  if (landscape) {
+    progEl.style.height = capacityPct + '%';
+    progEl.style.width = '100%';
+  } else {
+    progEl.style.width = capacityPct + '%';
+    progEl.style.height = '';
+  }
+  progEl.classList.remove('bar-yellow','bar-red');
+  progEl.classList.add('bar-green');
   void progEl.offsetWidth; // reflow
-  progEl.style.transition = `width ${durationMs}ms linear`;
-  requestAnimationFrame(() => { progEl.style.width = '0%'; });
+  // Animate down to zero over the actual remaining blanking time
+  const animMs = durationMs;
+  progEl.style.transition = landscape ? `height ${animMs}ms linear` : `width ${animMs}ms linear`;
+  requestAnimationFrame(() => { if (landscape) progEl.style.height = '0%'; else progEl.style.width = '0%'; });
+  // Schedule live color changes during countdown (50% and 85% of duration)
+  countdownColorTimeouts.push(setTimeout(() => {
+    progEl.classList.remove('bar-green','bar-red');
+    progEl.classList.add('bar-yellow');
+  }, Math.max(0, Math.floor(animMs * 0.5))));
+  countdownColorTimeouts.push(setTimeout(() => {
+    progEl.classList.remove('bar-green','bar-yellow');
+    progEl.classList.add('bar-red');
+  }, Math.max(0, Math.floor(animMs * 0.85))));
   restoreWinProgressTimeout = setTimeout(() => {
-    // Restore width to the stored win progress with standard ease transition
-    progEl.style.transition = 'width .25s ease';
-    progEl.style.width = currentWinPct + '%';
+    // Clear color timeouts now that countdown is complete
+    if (countdownColorTimeouts.length) {
+      countdownColorTimeouts.forEach(t => clearTimeout(t));
+      countdownColorTimeouts = [];
+    }
+    // Keep bar at 0 after memorize; it will be set to next capacity when the start ring appears
+    progEl.style.transition = 'none';
+    if (landscape) { progEl.style.height = '0%'; } else { progEl.style.width = '0%'; }
+    memorizeActive = false;
     restoreWinProgressTimeout = null;
-  }, durationMs + 30);
+  }, animMs + 30);
 }
 
 let sequence = [];
@@ -79,20 +111,19 @@ function getNumberCount() {
 
 // Dynamic layout sizing
 function resizeGrid() {
-  const vh = window.innerHeight;
-  const vw = window.innerWidth;
+  const app = document.getElementById('app');
+  const mainEl = document.getElementById('main');
+  const rect = mainEl ? mainEl.getBoundingClientRect() : (app ? app.getBoundingClientRect() : { width: window.innerWidth, height: window.innerHeight });
+  const areaW = Math.max(200, rect.width);
+  const areaH = Math.max(200, rect.height);
 
-  const verticalReserved = 190; // space for controls + scorebar
-  const availableHeight = Math.max(200, vh - verticalReserved);
-
-  const landscape = vw >= vh;
+  const landscape = window.innerWidth >= window.innerHeight;
   const aspect = landscape ? (8 / 5) : (5 / 8);
 
-  let sizeByWidth = vw * 0.9; // margin
-  let sizeByHeight = availableHeight;
+  let sizeByWidth = areaW * 0.98; // slight margin inside main area
+  let sizeByHeight = areaH * 0.98; // slight margin inside main area
 
-  // Constrain height so that width = aspect * height fits available width
-  const maxHeightFromWidth = (vw * 0.9) / aspect;
+  const maxHeightFromWidth = (areaW * 0.98) / aspect;
   sizeByHeight = Math.min(sizeByHeight, maxHeightFromWidth);
 
   const finalSize = Math.floor(Math.min(sizeByWidth, sizeByHeight));
@@ -117,6 +148,7 @@ function getWinTargetTotal() { return getNumberCount() * PER_NUMBER_WIN_MS; }
 function checkWinCondition() { return blankingTime <= getWinTargetTotal(); }
 // Shared audio context for all sounds
 let audioContext = null;
+let isMuted = (localStorage.getItem('muted') === 'true');
 
 function getAudioContext() {
   if (!audioContext) {
@@ -131,11 +163,20 @@ function getAudioContext() {
   return audioContext;
 }
 
+function updateMuteUI() {
+  if (!muteBtn) return;
+  muteBtn.textContent = isMuted ? '🔇' : '🔊';
+  muteBtn.setAttribute('aria-label', isMuted ? 'Unmute sound' : 'Mute sound');
+  // Reflect visual toggle state
+  muteBtn.classList.toggle('is-on', !isMuted);
+  muteBtn.classList.toggle('is-off', isMuted);
+}
+
 function updateScorebar() {
   const numCount = getNumberCount();
   const timePerNumber = Math.round((blankingTime / numCount) * 10) / 10;
-  const targetTotal = getWinTargetTotal();
-  const progress = Math.min(100, Math.round(((targetTotal - blankingTime) / targetTotal) * 100));
+  // Capacity reflects remaining blankingTime proportion vs START_BLANKING_TIME
+  const capacityPct = Math.min(100, Math.max(0, Math.round((blankingTime / START_BLANKING_TIME) * 100)));
   const scoreEl = document.getElementById('sb-score');
   const lastEl = document.getElementById('sb-last');
   const highEl = document.getElementById('sb-high');
@@ -148,11 +189,25 @@ function updateScorebar() {
   if (highEl) highEl.textContent = highScore;
   if (blankEl) blankEl.textContent = blankingTime;
   if (perEl) perEl.textContent = timePerNumber;
-  if (targetEl) targetEl.textContent = targetTotal;
+  if (targetEl) targetEl.textContent = getWinTargetTotal();
   if (progEl) {
-    progEl.style.width = Math.max(0, progress) + '%';
+    // Don't override during active memorize animation
+    if (memorizeActive) return;
     const wrapper = progEl.parentElement;
-    if (wrapper) wrapper.setAttribute('aria-valuenow', '' + Math.max(0, progress));
+    const landscape = window.innerWidth >= window.innerHeight;
+    if (landscape) {
+      progEl.style.height = Math.max(0, capacityPct) + '%';
+      progEl.style.width = '100%';
+    } else {
+      progEl.style.width = Math.max(0, capacityPct) + '%';
+      progEl.style.height = '';
+    }
+    // Color thresholds (more time = greener)
+      progEl.classList.remove('bar-green','bar-yellow','bar-red');
+    if (capacityPct > 66) progEl.classList.add('bar-green');
+    else if (capacityPct > 33) progEl.classList.add('bar-yellow');
+    else progEl.classList.add('bar-red');
+    if (wrapper) wrapper.setAttribute('aria-valuenow', '' + Math.max(0, capacityPct));
   }
 }
 
@@ -178,18 +233,6 @@ function initNumberPicker() {
     };
     numberPicker.appendChild(btn);
   }
-  // Add placeholders to fill 4x2 (8 slots) if fewer than 8 buttons
-  const GRID_CAPACITY = 8;
-  const needed = GRID_CAPACITY - numberPicker.querySelectorAll('button').length;
-  for (let i = 0; i < needed; i++) {
-    const ph = document.createElement('button');
-    ph.type = 'button';
-    ph.className = 'placeholder';
-    ph.tabIndex = -1;
-    ph.disabled = true;
-    ph.textContent = '';
-    numberPicker.appendChild(ph);
-  }
 }
 
 function updateNumberPickerPressed() {
@@ -200,6 +243,7 @@ function updateNumberPickerPressed() {
 }
 
 function playClick() {
+  if (isMuted) return;
   const ctx = getAudioContext();
   const bufferSize = ctx.sampleRate * 0.05;
   const buffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
@@ -218,6 +262,7 @@ function playClick() {
 }
 
 function playBuzzer() {
+  if (isMuted) return;
   const ctx = getAudioContext();
   const osc = ctx.createOscillator();
   osc.type = "sawtooth";
@@ -228,6 +273,7 @@ function playBuzzer() {
 }
 
 function playWhistle(startFreq, endFreq, timeMs) {
+  if (isMuted) return;
   const ctx = getAudioContext();
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -258,7 +304,8 @@ function hideWinScreen() {
 }
 
 function showGameOverScreen(finalScore) {
-  gameOverScreen.textContent = `You are just human!\nTotal score ${finalScore}`;
+  const goScore = document.getElementById('go-score');
+  if (goScore) goScore.textContent = String(finalScore);
   gameOverScreen.style.display = "block";
 }
 
@@ -279,21 +326,28 @@ function toggleFullscreen() {
     document.documentElement.requestFullscreen().catch(err => {
       console.log('Error attempting to enable fullscreen:', err.message);
     });
-    fullscreenBtn.textContent = "⛶ Exit Fullscreen";
+    fullscreenBtn.textContent = "⛶";
   } else {
     document.exitFullscreen().catch(err => {
       console.log('Error attempting to exit fullscreen:', err.message);
     });
-    fullscreenBtn.textContent = "⛶ Fullscreen";
+    fullscreenBtn.textContent = "⛶";
   }
 }
 
+function toggleMute() {
+  isMuted = !isMuted;
+  localStorage.setItem('muted', isMuted ? 'true' : 'false');
+  updateMuteUI();
+}
+
 function updateFullscreenButton() {
-  if (document.fullscreenElement) {
-    fullscreenBtn.textContent = "⛶ Exit Fullscreen";
-  } else {
-    fullscreenBtn.textContent = "⛶ Fullscreen";
-  }
+  const active = !!document.fullscreenElement;
+  fullscreenBtn.textContent = "⛶";
+  fullscreenBtn.setAttribute('aria-label', active ? 'Exit fullscreen' : 'Enter fullscreen');
+  // Reflect visual toggle state
+  fullscreenBtn.classList.toggle('is-on', active);
+  fullscreenBtn.classList.toggle('is-off', !active);
 }
 
 function generateBoard() {
@@ -302,9 +356,7 @@ function generateBoard() {
   next = 1;
 
   updateNumberPickerPressed();
-  // Hide settings during active round for clarity
-  if (settingsPanel) settingsPanel.classList.add('hidden');
-  updateSettingsGearVisibility();
+  // Keep number selector visible during play
 
   const numCount = parseInt(countSelect.value);
   // Build an array of cell objects to allow deterministic placement
@@ -325,7 +377,10 @@ function generateBoard() {
     cell.className = "cell";
     if (indexToNumber.has(i)) {
       const num = indexToNumber.get(i);
-      cell.textContent = num;
+  const span = document.createElement('span');
+  span.className = 'digit';
+      span.textContent = num;
+      cell.appendChild(span);
       sequence.push({ num, el: cell });
     }
     grid.appendChild(cell);
@@ -346,8 +401,9 @@ function generateBoard() {
       if (!el.classList.contains("hidden")) return;
 
       if (num === next) {
-        el.classList.remove("hidden");
-        el.textContent = "";
+    el.classList.remove("hidden");
+    // Clear the digit when revealed
+    while (el.firstChild) el.removeChild(el.firstChild);
         playClick();
         currentScore += num;
         next++;
@@ -357,20 +413,22 @@ function generateBoard() {
           if (currentScore > highScore) highScore = currentScore;
           updateScorebar();
           playWhistle(1000, 3000, 200);
-          showStartRing();
-          // Round ended; allow settings change
-          if (settingsPanel) settingsPanel.classList.remove('hidden');
-          updateSettingsGearVisibility();
-
           // Reduce blanking time based on current number selection but not below absolute target
           const reduction = getBlankingTimeReduction();
           const targetTotal = getWinTargetTotal();
           blankingTime = Math.max(targetTotal, blankingTime - reduction);
+          // Reflect new blankingTime on the bar before next round and then show start ring
+          updateScorebar();
+          showStartRing();
 
           // Only show win AFTER finishing a board AND meeting target
           if (checkWinCondition()) {
             showWinScreen(currentScore);
+            // Reset state after a win
+            currentScore = 0;
+            next = 1;
             blankingTime = START_BLANKING_TIME;
+            updateScorebar();
           }
         }
       } else {
@@ -382,9 +440,7 @@ function generateBoard() {
         next = 1;
         blankingTime = START_BLANKING_TIME;
         updateScorebar();
-        showStartRing();
-        if (settingsPanel) settingsPanel.classList.remove('hidden');
-        updateSettingsGearVisibility();
+  showStartRing();
       }
     };
   });
@@ -399,14 +455,20 @@ startRing.onclick = () => {
 
 // Fullscreen event listeners
 fullscreenBtn.onclick = toggleFullscreen;
+if (muteBtn) muteBtn.onclick = toggleMute;
 
 document.addEventListener('fullscreenchange', updateFullscreenButton);
 
 // Initialize scorebar with starting values
 
 updateScorebar();
+updateMuteUI();
+updateFullscreenButton();
 resizeGrid();
 window.addEventListener('resize', resizeGrid);
+// Keep progress axis in sync with orientation/size changes
+window.addEventListener('resize', updateScorebar);
+window.addEventListener('orientationchange', () => { resizeGrid(); updateScorebar(); });
 initNumberPicker();
 
 if (settingsToggle) {

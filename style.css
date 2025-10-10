@@ -75,6 +75,13 @@ body {
   aspect-ratio: 8 / 5; /* default; overridden by media queries */
   /* allow clicks to pass to start ring if overlapped */
   pointer-events: auto;
+  /* Prevent selecting digits */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 /* Remove old fixed positioning; headerbar already styled above */
 .header-left { display:flex; align-items:center; gap:10px; }
@@ -124,15 +131,21 @@ body {
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
 }
 
 .hidden {
   background: white;
   color: transparent;
 }
+/* Ensure hidden digits are not revealed on selection */
+.hidden .digit { visibility: hidden; }
 
 /* Ensure digit content stays upright */
-.cell .digit { display:inline-block; transform: none; }
+.cell .digit { display:inline-block; transform: none; transform-origin: center; -webkit-user-select: none; user-select: none; }
 
 #start-ring {
   position: absolute;
@@ -228,6 +241,7 @@ body {
   background:rgba(0,0,0,0.35);
   border:1px solid #333;
   border-radius:8px;
+  --np-rot: 0deg; /* default rotation for picker buttons */
 }
 @media (orientation: portrait) {
   #number-picker { grid-auto-flow: column; grid-auto-columns: 36px; grid-template-rows: 36px; }
@@ -250,11 +264,13 @@ body {
   display:flex;
   align-items:center;
   justify-content:center;
-  transition:background .15s,border-color .15s,color .15s;
+  transform: rotate(var(--np-rot));
+  transition: background .15s, border-color .15s, color .15s, transform .15s;
+ 
 }
 
 #number-picker button:hover { background:#333; }
-#number-picker button:active { transform:scale(.95); }
+#number-picker button:active { transform: rotate(var(--np-rot)) scale(.95); }
 #number-picker button[aria-pressed="true"] {
   background:#ffd400;
   color:#000;
@@ -397,8 +413,8 @@ body {
 .metric-blanking { white-space: nowrap; }
 @media (orientation: landscape) { .metric-blanking { writing-mode: vertical-rl; text-orientation: mixed; } }
 
-/* Rotate number-picker buttons (not the container) in landscape */
-@media (orientation: landscape) { #number-picker button { transform: rotate(90deg); transition: transform .25s ease; } }
+/* Rotate number-picker buttons (not the container) in landscape: 90deg CCW */
+@media (orientation: landscape) { #number-picker { --np-rot: -90deg; } }
 
 /* Additional safeguard for medium widths where overlap might occur */
 /* medium adjustments not needed with new layout */
